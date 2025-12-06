@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Der schnelle Zähler</title>
+    <!-- Tailwind CSS wird geladen -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom CSS für das Spiel-Layout */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0fdf4; 
+            color: #1f2937;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            min-height: 100vh;
+            padding: 20px 10px;
+        }
+        .game-container {
+            width: 100%;
+            max-width: 550px;
+            padding: 20px;
+            background-color: #ffffff;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            border: 4px solid #34d399; 
+        }
+        .score-timer-box {
+            display: flex;
+            justify-content: space-around;
+            padding: 10px 0;
+            margin-bottom: 20px;
+            background-color: #d1fae5;
+            border-radius: 0.5rem;
+            font-size: 1.25rem;
+            font-weight: bold;
+            color: #065f46;
+            position: relative; 
+        }
+        .object-area {
+            min-height: 250px;
+            display: flex;
+            flex-wrap: wrap;
+            align-content: center;
+            justify-content: center;
+            margin-bottom: 20px;
+            border: 2px dashed #a7f3d0;
+            border-radius: 0.5rem;
+            padding: 10px;
+        }
+        /* Emojis in einer fixen Größe und Anordnung */
+        .object-area span {
+            font-size: 50px; 
+            margin: 10px;
+            line-height: 1; /* Wichtig für konsistente Abstände */
+        }
+        .number-button {
+            width: 70px;
+            height: 70px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            font-weight: bold;
+            border-radius: 50%;
+            transition: transform 0.1s, box-shadow 0.1s;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #10b981; 
+            background-color: #a7f3d0; 
+            color: #065f46;
+            user-select: none;
+            margin: 5px;
+        }
+        .number-button:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #10b981;
+        }
+        #startButton:disabled {
+            background-color: #9ca3af; 
+            box-shadow: none;
+            cursor: default;
+        }
+        .feedback-message {
+            opacity: 0;
+            transition: opacity 0.3s;
+            padding: 10px;
+            border-radius: 0.75rem;
+            margin-top: 15px;
+            font-size: 1.25rem;
+        }
+
+        /* --- STYLES FÜR DEN START-BILDSCHIRM (MODAL) --- */
+        #splashScreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #e0f2fe; 
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            transition: opacity 0.3s ease-out;
+            padding: 20px;
+        }
+        .splash-content {
+            max-width: 400px;
+            padding: 30px;
+            background-color: white;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            border: 5px solid #2563eb;
+        }
+
+        /* --- STYLES FÜR DIE +1 ANIMATION --- */
+        @keyframes scoreFlyUp {
+            0% { transform: translate(-50%, 0); opacity: 1; font-size: 1.5rem; }
+            100% { transform: translate(-50%, -50px); opacity: 0; font-size: 2rem; }
+        }
+
+        .score-plus-one {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translate(-50%, 0);
+            color: #10b981; 
+            font-weight: bold;
+            pointer-events: none; 
+            animation: scoreFlyUp 1s ease-out forwards;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. DER SEPARATE START-BILDSCHIRM (SPLASH SCREEN) -->
+    <div id="splashScreen">
+        <div class="splash-content">
+            <h1 class="text-4xl font-extrabold text-blue-600 mb-4">Willkommen beim Zähler!</h1>
+            <p class="text-5xl mb-6">🧠</p>
+            
+            <div class="text-left mb-6 space-y-3">
+                <p class="text-lg font-semibold text-gray-700">So funktioniert's:</p>
+                <ul class="list-disc list-inside text-gray-600 space-y-1 pl-4">
+                    <li>Zähle schnell die angezeigten Emojis.</li>
+                    <li>Wähle die richtige Zahl (1-9).</li>
+                    <li>Du hast 60 Sekunden Zeit, um so viele Punkte wie möglich zu sammeln!</li>
+                </ul>
+            </div>
+
+            <button id="startSplashButton" class="w-full py-4 bg-blue-500 hover:bg-blue-600 text-white text-xl font-bold rounded-xl transition-colors shadow-lg">
+                Spiel starten!
+            </button>
+        </div>
+    </div>
+    
+    <!-- 2. DAS EIGENTLICHE SPIEL (STANDARDMÄSSIG VERSTECKT) -->
+    <div id="gameContent" class="hidden w-full flex flex-col items-center">
+        <div class="game-container">
+            <h1 class="text-3xl font-bold text-gray-800 mb-2 text-center">Der schnelle Zähler</h1>
+            <p class="text-lg text-green-600 mb-4 text-center">Wie viele <span id="objectNameDisplay" class="font-bold">Äpfel</span> siehst du?</p>
+    
+            <!-- Score und Timer Bereich -->
+            <div id="scoreTimerBox" class="score-timer-box">
+                <span>Score: <span id="scoreDisplay">0</span></span>
+                <span>Zeit: <span id="timerDisplay">60</span>s</span>
+            </div>
+    
+            <!-- Bereich, in dem die Objekte angezeigt werden -->
+            <div id="objectArea" class="object-area">
+                <!-- Vorgefertigte Muster werden hier von JS eingefügt -->
+            </div>
+    
+            <!-- Zahlentasten -->
+            <div id="buttonContainer" class="flex flex-wrap justify-center gap-2 mt-4">
+                <!-- Buttons 1 bis 9 werden von JS eingefügt -->
+            </div>
+    
+            <!-- Restart Button (wird nach Ende sichtbar) -->
+            <button id="startButton" class="w-full mt-4 py-3 bg-blue-500 hover:bg-blue-600 text-white font-bold rounded-xl transition-colors shadow-lg hidden">
+                Neu starten
+            </button>
+    
+            <!-- Feedback-Nachricht -->
+            <div id="feedbackMessage" class="feedback-message"></div>
+        </div>
+    </div>
+
+
+    <script>
+        // === ZUSTAND & KONSTANTEN ===
+        const MAX_COUNT = 9; 
+        const GAME_DURATION = 60; 
+        
+        // Die Konstante, die alle Vorgefertigten Muster enthält.
+        // Format: { count: Korrekte Antwort, html: HTML-Muster der Emojis }
+        const PUZZLES = [
+            { count: 1, html: '<span>🍎</span>' },
+            { count: 2, html: '<span>🍎</span><span>🍎</span>' },
+            { count: 3, html: '<span>🍎</span><span>🍎</span><span>🍎</span>' },
+            { count: 4, html: '<span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span>' },
+            { count: 5, html: '<span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span>' },
+            { count: 6, html: '<span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span>' },
+            { count: 7, html: '<span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span>' },
+            { count: 8, html: '<span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span>' },
+            { count: 9, html: '<span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span><span>🍎</span>' }
+        ];
+
+        let currentPuzzle = {}; // Enthält das aktuell angezeigte Puzzle (inkl. der korrekten Antwort)
+        let score = 0;
+        let timeLeft = GAME_DURATION;
+        let isGameRunning = false;
+        let timerInterval = null;
+        
+        // --- DOM-ELEMENTE ---
+        const splashScreen = document.getElementById('splashScreen');
+        const startSplashButton = document.getElementById('startSplashButton');
+        const gameContent = document.getElementById('gameContent');
+        
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const objectArea = document.getElementById('objectArea');
+        const objectNameDisplay = document.getElementById('objectNameDisplay');
+        const buttonContainer = document.getElementById('buttonContainer');
+        const feedbackMessage = document.getElementById('feedbackMessage');
+        const startButton = document.getElementById('startButton');
+        const scoreTimerBox = document.getElementById('scoreTimerBox');
+
+        // === UTILITY-FUNKTIONEN ===
+
+        /** Wählt ein zufälliges Element aus einem Array */
+        function getRandomElement(arr) {
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+
+        /** Zeigt eine Rückmeldung */
+        function showFeedback(message, type) {
+            let bgColor = '';
+            let textColor = 'text-white';
+            
+            if (type === 'success') {
+                bgColor = 'bg-green-500';
+            } else if (type === 'error') {
+                bgColor = 'bg-red-500';
+            } else if (type === 'info') {
+                bgColor = 'bg-blue-500';
+            }
+
+            feedbackMessage.textContent = message;
+            feedbackMessage.className = `feedback-message ${bgColor} ${textColor} opacity-100`;
+
+            // Verstecke die Nachricht nach 1.5s
+            setTimeout(() => {
+                feedbackMessage.className = `feedback-message opacity-0`;
+            }, 1500);
+        }
+
+        /** Zeigt die +1 Animation über dem Score an */
+        function animateScoreUp() {
+            const plusOne = document.createElement('div');
+            plusOne.textContent = '+1';
+            plusOne.className = 'score-plus-one';
+            
+            scoreTimerBox.appendChild(plusOne);
+            
+            // Entfernt das Element nach Ablauf der Animation (1s)
+            setTimeout(() => {
+                if(plusOne.parentNode === scoreTimerBox) {
+                    plusOne.remove();
+                }
+            }, 1000);
+        }
+
+
+        // === SPIELLOGIK (VEREINFACHT DURCH VORGEFERTIGTE MUSTER) ===
+
+        /** Generiert eine neue Runde, indem ein fertiges Muster ausgewählt wird */
+        function generateNewRound() {
+            if (!isGameRunning) return;
+
+            // Wähle zufällig ein Muster aus der PUZZLES-Liste
+            currentPuzzle = getRandomElement(PUZZLES);
+            
+            // Setze den HTML-Inhalt des Spielbereichs
+            objectArea.innerHTML = currentPuzzle.html; 
+        }
+
+        /** Aktualisiert den Timer und beendet das Spiel bei 0 */
+        function updateTimer() {
+            if (!isGameRunning) return;
+            
+            timeLeft--;
+            timerDisplay.textContent = timeLeft;
+            
+            if (timeLeft <= 0) {
+                endGame();
+            }
+        }
+
+        /** Beendet das Spiel und zeigt das Ergebnis an */
+        function endGame() {
+            isGameRunning = false;
+            clearInterval(timerInterval);
+            
+            objectArea.innerHTML = `
+                <div class="text-center p-10">
+                    <p class="text-3xl font-extrabold text-red-500 mb-4">Zeit ist um!</p>
+                    <p class="text-2xl text-gray-700">Dein finaler Score:</p>
+                    <p class="text-5xl font-extrabold text-green-600">${score}</p>
+                    <p class="text-lg mt-4 text-gray-500">Klicke auf 'Neu starten', um es erneut zu versuchen!</p>
+                </div>
+            `;
+            
+            // UI-Elemente aktualisieren
+            buttonContainer.classList.add('hidden');
+            startButton.classList.remove('hidden');
+            startButton.disabled = false;
+            showFeedback(`Spiel beendet! Score: ${score}`, 'info');
+        }
+
+        /** Behandelt den Klick des Spielers auf eine Zahl */
+        function handleNumberClick(event) {
+            if (!isGameRunning) {
+                return;
+            }
+            
+            const selectedNumber = parseInt(event.currentTarget.dataset.number);
+
+            // Abgleich mit der korrekten Antwort, die im Puzzle-Objekt gespeichert ist
+            if (selectedNumber === currentPuzzle.count) {
+                score++;
+                scoreDisplay.textContent = score;
+                animateScoreUp(); 
+                showFeedback(`Richtig! 🎉`, 'success');
+                generateNewRound(); // Nächste Runde generieren
+            } else {
+                // Bei Falsch: Die aktuell erwartete Anzahl anzeigen
+                showFeedback(`Falsch. Es waren ${currentPuzzle.count} Äpfel.`, 'error');
+            }
+        }
+        
+        /** Initialisiert die Zahlentasten (1 bis 9) */
+        function createNumberButtons() {
+            for (let i = 1; i <= MAX_COUNT; i++) {
+                const button = document.createElement('button');
+                button.textContent = i;
+                button.dataset.number = i;
+                button.className = 'number-button';
+                button.addEventListener('click', handleNumberClick);
+                buttonContainer.appendChild(button);
+            }
+        }
+
+        /** Startet das Spiel */
+        function startGame() {
+            // 1. Splash Screen ausblenden und Spielinhalt einblenden
+            splashScreen.style.opacity = 0;
+            setTimeout(() => {
+                splashScreen.classList.add('hidden');
+                gameContent.classList.remove('hidden');
+            }, 300);
+
+            // 2. Spielzustand zurücksetzen
+            score = 0;
+            timeLeft = GAME_DURATION;
+            isGameRunning = true;
+            scoreDisplay.textContent = score;
+            timerDisplay.textContent = timeLeft;
+            
+            // 3. UI-Elemente aktualisieren
+            startButton.classList.add('hidden');
+            buttonContainer.classList.remove('hidden');
+            
+            // 4. Timer starten
+            if (timerInterval) {
+                clearInterval(timerInterval);
+            }
+            timerInterval = setInterval(updateTimer, 1000);
+            
+            // 5. Erste Runde generieren
+            generateNewRound(); 
+        }
+
+        // === INITIALISIERUNG ===
+        window.onload = function() {
+            createNumberButtons();
+            
+            // Starter Button auf dem Splash Screen
+            startSplashButton.addEventListener('click', startGame);
+            
+            // Restart Button im Spiel
+            startButton.addEventListener('click', () => {
+                if (!isGameRunning) {
+                    startGame();
+                }
+            });
+            
+            // Sicherstellen, dass der Name des Objekts korrekt ist (Äpfel)
+            objectNameDisplay.textContent = 'Äpfel';
+            timerDisplay.textContent = GAME_DURATION;
+        }
+    </script>
+</body>
+</html>
+
